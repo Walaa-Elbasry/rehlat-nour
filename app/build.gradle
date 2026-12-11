@@ -1,0 +1,30 @@
+plugins {
+    id 'com.android.application'
+}
+android {
+    namespace 'com.rehlatnour.kids'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.rehlatnour.kids'
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+    signingConfigs {
+        stable {
+            storeFile file('rehlatnour.keystore')
+            storePassword 'rehlatnour'
+            keyAlias 'rehlatnour'
+            keyPassword 'rehlatnour'
+        }
+    }
+    buildTypes {
+        debug { signingConfig signingConfigs.stable }
+        release { minifyEnabled false; signingConfig signingConfigs.stable }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
