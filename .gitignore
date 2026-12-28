@@ -1,0 +1,5 @@
+web/vendor/node_modules
+voice-cache/
+voice-manifest.json
+app/build/
+.gradle/

@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- الإنترنت لتشغيل التلاوة بصوت القارئ -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- الإشعارات للتذكير اليومي، وإعادة المواعيد بعد إعادة تشغيل الموبايل -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- عشان التطبيق يلاقي محرك القراءة الصوتية على أندرويد 11 وأحدث -->
     <queries>
         <intent>
@@ -25,5 +28,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <receiver android:name=".ReminderReceiver" android:exported="false" />
+        <receiver android:name=".BootReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

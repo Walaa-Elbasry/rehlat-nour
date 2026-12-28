@@ -1,18 +1,50 @@
 name: Build APK
 on:
   push:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      HAS_AZURE: ${{ secrets.AZURE_SPEECH_KEY != '' }}
     steps:
       - uses: actions/checkout@v4
-      - name: Unzip project if uploaded as zip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Voice lines list
+        run: node web/tools/voice-manifest.js app/src/main/assets/index.html voice-manifest.json
+      - name: Restore voices made before
+        uses: actions/cache/restore@v4
+        with:
+          path: voice-cache
+          key: voice-${{ github.run_id }}
+          restore-keys: voice-
+      - name: Generate missing voices (Azure)
+        if: env.HAS_AZURE == 'true'
+        env:
+          AZURE_SPEECH_KEY: ${{ secrets.AZURE_SPEECH_KEY }}
+          AZURE_SPEECH_REGION: ${{ secrets.AZURE_SPEECH_REGION }}
+          VOICE_BUDGET_MIN: '45'
+        run: mkdir -p voice-cache && python3 web/tools/gen_voice.py voice-manifest.json voice-cache
+      - name: Save voices
+        if: always() && env.HAS_AZURE == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: voice-cache
+          key: voice-${{ github.run_id }}
+      - name: Put voices in the app (real recordings win)
         run: |
-          if [ -f rehlat-nour-android.zip ]; then unzip -o rehlat-nour-android.zip -d proj; else mkdir -p proj && cp -r app build.gradle settings.gradle gradle.properties proj/; fi
-      - uses: actions/setup-java@v4
+          mkdir -p app/src/main/assets/voice voice-cache
+          cp -r voice-cache/. app/src/main/assets/voice/
+          if [ -d web/voice/recorded ]; then cp -r web/voice/recorded/. app/src/main/assets/voice/; fi
+          find app/src/main/assets/voice -name '.gitkeep' -delete
+          echo "voice files in app: $(find app/src/main/assets/voice -name '*.mp3' | wc -l) of $(node -e "console.log(require('./voice-manifest.json').length)")"
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -20,11 +52,10 @@ jobs:
         with:
           gradle-version: '8.11.1'
       - name: Build
-        working-directory: proj
         run: gradle assembleDebug --no-daemon
       - name: Publish APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp proj/app/build/outputs/apk/debug/app-debug.apk RehlatNour.apk
-          gh release create "v${{ github.run_number }}" RehlatNour.apk --title "رحلة نور ${{ github.run_number }}" --notes "نزّل RehlatNour.apk وثبّته"
+          cp app/build/outputs/apk/debug/app-debug.apk NourAlHayah.apk
+          gh release create "v${{ github.run_number }}" NourAlHayah.apk --title "نور الحياة ${{ github.run_number }}" --notes "نزّلوا NourAlHayah.apk وثبّتوه. بيتثبّت فوق النسخة القديمة والتقدّم ما بيضيعش."

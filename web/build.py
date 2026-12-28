@@ -19,7 +19,7 @@ for s in quran:
     acc += s['total_verses']
 assert acc == 6236
 
-content = read(os.path.join(SRC, 'content.js'))
+content = '\n'.join(read(os.path.join(SRC, f)) for f in ('content.js', 'content-eg.js', 'content-sy.js', 'content-kw.js'))
 order = [int(x) for x in re.search(r'quranOrder:\s*\[([^\]]*)\]', content).group(1).replace('\n', ' ').split(',') if x.strip()]
 assert len(order) == len(set(order)), 'تكرار في ترتيب السور'
 

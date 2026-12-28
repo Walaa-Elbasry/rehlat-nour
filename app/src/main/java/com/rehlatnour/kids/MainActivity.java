@@ -1,7 +1,9 @@
 package com.rehlatnour.kids;
 
 import android.app.Activity;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.os.Build;
 import android.os.Bundle;
 import android.speech.tts.TextToSpeech;
 import android.webkit.JavascriptInterface;
@@ -42,12 +44,12 @@ public class MainActivity extends Activity {
         web.setWebChromeClient(new WebChromeClient());
         web.addJavascriptInterface(new Bridge(), "Android");
 
-        // القراءة الصوتية للقصص بالعربي (القرآن دايمًا بصوت القارئ مش بالقراءة الآلية)
+        // صوت الموبايل: احتياطي لحد ما ملفات صوت نور تتولد (القرآن دايمًا بصوت القارئ)
         tts = new TextToSpeech(this, status -> {
             if (status == TextToSpeech.SUCCESS) {
                 int r = tts.setLanguage(new Locale("ar"));
                 ttsReady = r != TextToSpeech.LANG_MISSING_DATA && r != TextToSpeech.LANG_NOT_SUPPORTED;
-                tts.setSpeechRate(0.9f);
+                tts.setSpeechRate(0.92f);
             }
         });
 
@@ -72,7 +74,7 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         if (tts != null) tts.stop();
-        web.evaluateJavascript("try{QA.stop()}catch(e){}", null);
+        web.evaluateJavascript("try{QA.stop();Voice.stop()}catch(e){}", null);
     }
 
     @Override
@@ -81,27 +83,48 @@ public class MainActivity extends Activity {
         super.onDestroy();
     }
 
+    private void speakNow(String text, float pitch, String lang) {
+        if (tts != null && ttsReady) {
+            if (lang != null && lang.length() >= 2) {
+                String[] p = lang.split("-");
+                Locale loc = p.length > 1 ? new Locale(p[0], p[1]) : new Locale(p[0]);
+                int r = tts.setLanguage(loc);
+                if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) tts.setLanguage(new Locale("ar"));
+            }
+            tts.setPitch(pitch);
+            tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "nour");
+        } else if (!warnedNoVoice) {
+            warnedNoVoice = true;
+            runOnUiThread(() -> Toast.makeText(MainActivity.this,
+                    "عشان نور يقرأ القصص: نزّلوا اللغة العربية من إعدادات «تحويل النص إلى كلام» في الموبايل",
+                    Toast.LENGTH_LONG).show());
+        }
+    }
+
     public class Bridge {
         @JavascriptInterface
-        public boolean ttsOk() {
-            return ttsReady;
-        }
+        public boolean ttsOk() { return ttsReady; }
 
         @JavascriptInterface
-        public void speak(String text) {
-            if (tts != null && ttsReady) {
-                tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "nour");
-            } else if (!warnedNoVoice) {
-                warnedNoVoice = true;
-                runOnUiThread(() -> Toast.makeText(MainActivity.this,
-                        "عشان نور يقرأ القصص: نزّل اللغة العربية من إعدادات «تحويل النص إلى كلام» في الموبايل",
-                        Toast.LENGTH_LONG).show());
+        public void speak(String text) { speakNow(text, 1.0f, "ar"); }
+
+        /** نفس القراءة بس بطبقة صوت أعلى (طفولية) ولهجة البلد لو الموبايل بيدعمها */
+        @JavascriptInterface
+        public void speak2(String text, float pitch, String lang) { speakNow(text, pitch, lang); }
+
+        @JavascriptInterface
+        public void stopSpeak() { if (tts != null) tts.stop(); }
+
+        /** التطبيق بيبعت مواعيد التذكير ورسايلها لكل طفل */
+        @JavascriptInterface
+        public void setReminders(String json) { Reminders.save(MainActivity.this, json); }
+
+        /** إذن الإشعارات (أندرويد ١٣ وأحدث) */
+        @JavascriptInterface
+        public void askNotify() {
+            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+                runOnUiThread(() -> requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 7));
             }
-        }
-
-        @JavascriptInterface
-        public void stopSpeak() {
-            if (tts != null) tts.stop();
         }
     }
 }
